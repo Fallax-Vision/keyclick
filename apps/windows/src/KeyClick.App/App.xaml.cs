@@ -278,7 +278,8 @@ public partial class App : Application
   {
     try
     {
-      await new StorageRetentionService(Paths).WriteDiagnosticAsync("startup-error.log", exception.ToString());
+      await new StorageRetentionService(Paths).WriteDiagnosticAsync("startup-error.log",
+        $"{exception.GetType().Name} (0x{exception.HResult:X8})");
     }
     catch
     {

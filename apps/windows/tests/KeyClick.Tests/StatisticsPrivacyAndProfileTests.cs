@@ -3,6 +3,8 @@ using KeyClick.Infrastructure.Windows;
 using KeyClick.Updater;
 using Microsoft.Data.Sqlite;
 using System.Diagnostics;
+using System.IO.Compression;
+using System.Text.Json;
 
 namespace KeyClick.Tests;
 
@@ -116,6 +118,96 @@ public sealed class StatisticsPrivacyAndProfileTests
     var afterDelete = await store.QueryStatisticsAsync(query);
     Assert.Equal(0, afterDelete.KeyboardPresses);
     Assert.Equal(0, afterDelete.PointerClicks);
+  }
+
+  [Fact]
+  public async Task Wellness_only_profiles_exclude_activity_even_when_importing_legacy_files()
+  {
+    using var folder = new TemporaryFolder();
+    var paths = new AppPaths(folder.Path);
+    await using var store = new SqliteAppStore(paths);
+    await store.InitializeAsync();
+    var bucket = new DateTimeOffset(2026, 8, 12, 10, 0, 0, TimeSpan.Zero);
+    await store.MergeStatisticsAsync([
+      new(new(bucket, InputKind.KeyboardKey, DeviceFamily.Keyboard, 30, false, InputGroup.Letters), 10, 900, 900, 0, 10, 0, 1)
+    ]);
+    await store.SaveWellnessAchievementAsync(new("goal", "keyboard", new(2026, 8, 12), 10, 10, bucket));
+    var transfer = new ProfileTransferService(paths, store, store);
+    var file = Path.Combine(folder.Path, "wellness.keyclickprofile");
+    await transfer.ExportAsync(file, new(SettingsAndMappings: false, WellnessAchievements: true));
+    var bytes = await File.ReadAllBytesAsync(file);
+    using (var archive = new ZipArchive(new MemoryStream(bytes[9..])))
+    using (var data = await JsonDocument.ParseAsync(archive.GetEntry("statistics.json")!.Open()))
+    {
+      foreach (var name in new[] { "sourceIds", "inputs", "summaries" })
+        Assert.Equal(0, data.RootElement.GetProperty(name).GetArrayLength());
+      Assert.Equal(1, data.RootElement.GetProperty("achievements").GetArrayLength());
+    }
+
+    // Older wellness-only files contained a full statistics payload despite the manifest.
+    await transfer.ExportAsync(file, new(SettingsAndMappings: false, Statistics: true, WellnessAchievements: true));
+    bytes = await File.ReadAllBytesAsync(file);
+    using var payload = new MemoryStream();
+    payload.Write(bytes.AsSpan(9));
+    payload.Position = 0;
+    using (var archive = new ZipArchive(payload, ZipArchiveMode.Update, leaveOpen: true))
+    {
+      using var manifest = archive.GetEntry("manifest.json")!.Open();
+      var json = System.Text.Json.Nodes.JsonNode.Parse(manifest)!;
+      json["sections"] = new System.Text.Json.Nodes.JsonArray("wellness-achievements");
+      manifest.SetLength(0);
+      JsonSerializer.Serialize(manifest, json);
+    }
+    await File.WriteAllBytesAsync(file, [.. bytes[..9], .. payload.ToArray()]);
+    var target = new AppPaths(Path.Combine(folder.Path, "import"));
+    await using var destination = new SqliteAppStore(target);
+    await destination.InitializeAsync();
+    await new ProfileTransferService(target, destination, destination).ImportAsync(file, null, false);
+    var imported = await destination.ExportStatisticsAsync(true);
+    Assert.Empty(imported.Inputs);
+    Assert.Empty(imported.Summaries);
+    Assert.Equal("goal", Assert.Single(imported.Achievements).Id);
+  }
+
+  [Theory]
+  [InlineData("statistics_input_hourly")]
+  [InlineData("statistics_application_hourly")]
+  public async Task Delete_waits_for_successful_writes_and_retries_only_unsaved_counts(string table)
+  {
+    using var folder = new TemporaryFolder();
+    var paths = new AppPaths(folder.Path);
+    await using var store = new SqliteAppStore(paths);
+    await store.InitializeAsync();
+    await using var service = new StatisticsService(store, new AppSettings
+    {
+      StatisticsDisclosureConfirmed = true,
+      StatisticsDisclosureVersion = AppSettings.CurrentStatisticsDisclosureVersion
+    });
+    await using var connection = new SqliteConnection($"Data Source={paths.Database};Pooling=False");
+    await connection.OpenAsync();
+    using var command = connection.CreateCommand();
+    command.CommandText = $"CREATE TRIGGER fail_write BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'test'); END;";
+    await command.ExecuteNonQueryAsync();
+    var query = new StatisticsQuery(DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1));
+    var request = new StatisticsDeleteRequest(null, null, new HashSet<StatisticsCategory> { StatisticsCategory.Keyboard }, false);
+    Assert.True(service.TryRecord(new(
+      new(InputKind.KeyboardKey, 30, DeviceFamily: DeviceFamily.Keyboard),
+      65, KeyVariant.Base, InputGroup.Letters, InputPhase.Down, Stopwatch.GetTimestamp(), "Writer.exe")));
+    await Assert.ThrowsAsync<SqliteException>(() => service.DeleteAsync(request));
+    command.CommandText = "DROP TRIGGER fail_write;";
+    await command.ExecuteNonQueryAsync();
+    Assert.Equal(1, (await service.QueryAsync(query)).KeyboardPresses);
+    Assert.Equal(1, Assert.Single(await service.QueryApplicationAsync(query)).KeyboardPresses);
+    await service.FlushAsync();
+    Assert.Equal(1, (await store.QueryStatisticsAsync(query)).KeyboardPresses);
+    Assert.Equal(1, Assert.Single(await store.QueryApplicationStatisticsAsync(query)).KeyboardPresses);
+    await service.DeleteAsync(request);
+    Assert.Equal(0, (await service.QueryAsync(query)).KeyboardPresses);
+    Assert.Empty(await service.QueryApplicationAsync(query));
+    Assert.True(service.TryRecord(new(
+      new(InputKind.KeyboardKey, 30, DeviceFamily: DeviceFamily.Keyboard),
+      65, KeyVariant.Base, InputGroup.Letters, InputPhase.Down, Stopwatch.GetTimestamp())));
+    Assert.Equal(1, (await service.QueryAsync(query)).PeakTypingKeysPerMinute);
   }
 
   [Fact]

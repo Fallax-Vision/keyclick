@@ -646,6 +646,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
   public async Task<string> CreateBackupNowAsync(BackupReason reason = BackupReason.General)
   {
     await SaveSettingsNowAsync();
+    if (Statistics is not null) await Statistics.FlushAsync();
     await _store.CheckpointAsync();
     return await _backup.CreateAsync(reason);
   }
@@ -871,7 +872,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     });
   }
 
-  public Task ExportProfileAsync(string path, ProfileExportOptions options) => (_profiles ?? throw new InvalidOperationException("Profile transfer is unavailable.")).ExportAsync(path, options);
+  public async Task ExportProfileAsync(string path, ProfileExportOptions options)
+  {
+    var profiles = _profiles ?? throw new InvalidOperationException("Profile transfer is unavailable.");
+    if (options.SettingsAndMappings) await SaveSettingsNowAsync();
+    if (options.Statistics && Statistics is not null) await Statistics.FlushAsync();
+    await profiles.ExportAsync(path, options);
+  }
   public Task<bool> ProfileRequiresPasswordAsync(string path) => (_profiles ?? throw new InvalidOperationException("Profile transfer is unavailable.")).RequiresPasswordAsync(path);
   public Task<ProfileImportPreview> PreviewProfileAsync(string path, string? password) => (_profiles ?? throw new InvalidOperationException("Profile transfer is unavailable.")).PreviewAsync(path, password);
 

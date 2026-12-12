@@ -471,6 +471,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     ? Task.CompletedTask
     : _service.ExportCsvAsync(Snapshot, path, cancellationToken);
 
+  public Task FlushAsync(CancellationToken cancellationToken = default) => _service.FlushAsync(cancellationToken);
   public Task DeleteAsync(StatisticsDeleteRequest request, CancellationToken cancellationToken = default) => _service.DeleteAsync(request, cancellationToken);
 
   public async Task RefreshHeatmapAsync(CancellationToken cancellationToken = default)

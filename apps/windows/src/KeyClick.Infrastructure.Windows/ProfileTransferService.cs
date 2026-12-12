@@ -43,8 +43,10 @@ public sealed class ProfileTransferService(AppPaths paths, IAppStore appStore, I
     {
       if (options.Statistics) sections.Add("statistics");
       if (options.WellnessAchievements) sections.Add("wellness-achievements");
-      entries["statistics.json"] = JsonSerializer.SerializeToUtf8Bytes(
-        await statisticsStore.ExportStatisticsAsync(options.WellnessAchievements, cancellationToken), Json);
+      var bundle = options.Statistics
+        ? await statisticsStore.ExportStatisticsAsync(options.WellnessAchievements, cancellationToken)
+        : new StatisticsTransferBundle([], [], [], await statisticsStore.LoadWellnessAchievementsAsync(cancellationToken));
+      entries["statistics.json"] = JsonSerializer.SerializeToUtf8Bytes(bundle, Json);
     }
     if (options.CustomPacksAndAudio)
     {
@@ -126,6 +128,8 @@ public sealed class ProfileTransferService(AppPaths paths, IAppStore appStore, I
     if (manifest.Sections.Contains("statistics", StringComparer.Ordinal) || manifest.Sections.Contains("wellness-achievements", StringComparer.Ordinal))
     {
       var bundle = await ReadJsonAsync<StatisticsTransferBundle>(zip, "statistics.json", cancellationToken) ?? throw new InvalidDataException("The statistics section is invalid.");
+      if (!manifest.Sections.Contains("statistics", StringComparer.Ordinal))
+        bundle = new([], [], [], bundle.Achievements);
       await statisticsStore.ImportStatisticsAsync(bundle, manifest.Sections.Contains("wellness-achievements", StringComparer.Ordinal), cancellationToken);
     }
     if (manifest.Sections.Contains("custom-packs-audio", StringComparer.Ordinal))

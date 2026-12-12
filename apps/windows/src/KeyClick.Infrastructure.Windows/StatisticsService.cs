@@ -92,10 +92,11 @@ public sealed class StatisticsService : IAsyncDisposable
     return await completion.Task.WaitAsync(cancellationToken);
   }
 
+  public Task FlushAsync(CancellationToken cancellationToken = default) => RequestFlushAsync(null, cancellationToken);
+
   public async Task DeleteAsync(StatisticsDeleteRequest request, CancellationToken cancellationToken = default)
   {
-    await RequestFlushAsync(cancellationToken);
-    await _store.DeleteStatisticsAsync(request, cancellationToken);
+    await RequestFlushAsync(request, cancellationToken);
     DataChanged?.Invoke();
   }
 
@@ -145,7 +146,7 @@ public sealed class StatisticsService : IAsyncDisposable
         try
         {
           var stored = await _store.QueryStatisticsAsync(item.Query);
-          item.StatisticsCompletion.TrySetResult(MergePending(stored, CreatePendingSnapshot(aggregates, applicationAggregates).Inputs));
+          item.StatisticsCompletion.TrySetResult(MergePending(stored, SnapshotInputs(aggregates)));
         }
         catch (Exception exception) { item.StatisticsCompletion.TrySetException(exception); }
         continue;
@@ -157,7 +158,7 @@ public sealed class StatisticsService : IAsyncDisposable
           var stored = await _store.QueryApplicationStatisticsAsync(item.Query);
           item.ApplicationCompletion.TrySetResult(MergePendingApplications(
             stored,
-            CreatePendingSnapshot(aggregates, applicationAggregates).Applications,
+            SnapshotApplications(applicationAggregates),
             item.Query));
         }
         catch (Exception exception) { item.ApplicationCompletion.TrySetException(exception); }
@@ -165,8 +166,31 @@ public sealed class StatisticsService : IAsyncDisposable
       }
       if (item.Flush)
       {
-        await FlushAsync(aggregates, applicationAggregates);
-        item.Completion?.TrySetResult();
+        // Keep deletion in queue order so later input cannot race the database delete.
+        var write = item.Write;
+        try
+        {
+          var error = await FlushAsync(aggregates, applicationAggregates);
+          if (error is not null) write?.Completion.TrySetException(error);
+          else if (write is not null)
+          {
+            if (write.Delete is { } request)
+            {
+              await _store.DeleteStatisticsAsync(request, write.Token);
+              if (activeBucket is { } bucketUtc &&
+                  (request.StartUtc is null || bucketUtc >= request.StartUtc) &&
+                  (request.EndUtc is null || bucketUtc < request.EndUtc))
+              {
+                if (request.Categories.Contains(StatisticsCategory.Keyboard)) { typingWindow.Clear(); lastKeyboard = null; }
+                if (request.Categories.Contains(StatisticsCategory.Pointer)) { clickingWindow.Clear(); lastPointer = null; }
+                if (request.Categories.Count == 3) lastAny = null;
+              }
+            }
+            write.Completion.TrySetResult();
+          }
+        }
+        catch (OperationCanceledException) { write?.Completion.TrySetCanceled(); }
+        catch (Exception exception) { write?.Completion.TrySetException(exception); }
         lastFlush = Stopwatch.GetTimestamp();
         continue;
       }
@@ -231,56 +255,32 @@ public sealed class StatisticsService : IAsyncDisposable
     await FlushAsync(aggregates, applicationAggregates);
   }
 
-  private async Task FlushAsync(
+  private async Task<Exception?> FlushAsync(
     Dictionary<StatisticsAggregateKey, MutableAggregate> aggregates,
     Dictionary<ApplicationStatisticsAggregateKey, MutableApplicationAggregate> applicationAggregates)
   {
+    // Only the consumer mutates these buffers. Keep each one intact until its transaction commits.
+    Exception? failure = null;
     var revision = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    var deltas = aggregates.Select(item => new StatisticsAggregateDelta(
-      item.Key,
-      item.Value.Count,
-      item.Value.ActiveMilliseconds,
-      item.Value.KeyboardActiveMilliseconds,
-      item.Value.PointerActiveMilliseconds,
-      item.Value.PeakTypingKeysPerMinute,
-      item.Value.PeakClicksPerFiveSeconds,
-      revision)).ToArray();
-    var applicationDeltas = applicationAggregates.Select(item => new ApplicationStatisticsAggregateDelta(
-      item.Key,
-      item.Value.KeyboardPresses,
-      item.Value.PointerClicks,
-      item.Value.VerticalScroll,
-      item.Value.HorizontalScroll,
-      revision)).ToArray();
-    aggregates.Clear();
-    applicationAggregates.Clear();
-    try { await _store.MergeStatisticsAsync(deltas); }
-    catch
+    if (aggregates.Count > 0)
     {
-      foreach (var delta in deltas)
+      try
       {
-        if (!aggregates.TryGetValue(delta.Key, out var aggregate)) aggregates[delta.Key] = aggregate = new MutableAggregate();
-        aggregate.Count += delta.Count;
-        aggregate.ActiveMilliseconds += delta.ActiveMilliseconds;
-        aggregate.KeyboardActiveMilliseconds += delta.KeyboardActiveMilliseconds;
-        aggregate.PointerActiveMilliseconds += delta.PointerActiveMilliseconds;
-        aggregate.PeakTypingKeysPerMinute = Math.Max(aggregate.PeakTypingKeysPerMinute, delta.PeakTypingKeysPerMinute);
-        aggregate.PeakClicksPerFiveSeconds = Math.Max(aggregate.PeakClicksPerFiveSeconds, delta.PeakClicksPerFiveSeconds);
+        await _store.MergeStatisticsAsync(SnapshotInputs(aggregates, revision));
+        aggregates.Clear();
       }
+      catch (Exception exception) { failure = exception; }
     }
-    try { await _store.MergeApplicationStatisticsAsync(applicationDeltas); }
-    catch
+    if (applicationAggregates.Count > 0)
     {
-      foreach (var delta in applicationDeltas)
+      try
       {
-        if (!applicationAggregates.TryGetValue(delta.Key, out var aggregate))
-          applicationAggregates[delta.Key] = aggregate = new MutableApplicationAggregate();
-        aggregate.KeyboardPresses += delta.KeyboardPresses;
-        aggregate.PointerClicks += delta.PointerClicks;
-        aggregate.VerticalScroll += delta.VerticalScroll;
-        aggregate.HorizontalScroll += delta.HorizontalScroll;
+        await _store.MergeApplicationStatisticsAsync(SnapshotApplications(applicationAggregates, revision));
+        applicationAggregates.Clear();
       }
+      catch (Exception exception) { failure ??= exception; }
     }
+    return failure;
   }
 
   private static long ActiveElapsed(long? previous, long current)
@@ -311,9 +311,8 @@ public sealed class StatisticsService : IAsyncDisposable
     return (id, name.Length <= 128 ? name : name[..128]);
   }
 
-  private static PendingStatistics CreatePendingSnapshot(
-    IReadOnlyDictionary<StatisticsAggregateKey, MutableAggregate> aggregates,
-    IReadOnlyDictionary<ApplicationStatisticsAggregateKey, MutableApplicationAggregate> applications) => new(
+  private static StatisticsAggregateDelta[] SnapshotInputs(
+    IReadOnlyDictionary<StatisticsAggregateKey, MutableAggregate> aggregates, long revision = 0) =>
       aggregates.Select(item => new StatisticsAggregateDelta(
         item.Key,
         item.Value.Count,
@@ -322,14 +321,17 @@ public sealed class StatisticsService : IAsyncDisposable
         item.Value.PointerActiveMilliseconds,
         item.Value.PeakTypingKeysPerMinute,
         item.Value.PeakClicksPerFiveSeconds,
-        0)).ToArray(),
+        revision)).ToArray();
+
+  private static ApplicationStatisticsAggregateDelta[] SnapshotApplications(
+    IReadOnlyDictionary<ApplicationStatisticsAggregateKey, MutableApplicationAggregate> applications, long revision = 0) =>
       applications.Select(item => new ApplicationStatisticsAggregateDelta(
         item.Key,
         item.Value.KeyboardPresses,
         item.Value.PointerClicks,
         item.Value.VerticalScroll,
         item.Value.HorizontalScroll,
-        0)).ToArray());
+        revision)).ToArray();
 
   private static StatisticsSnapshot MergePending(StatisticsSnapshot snapshot, IReadOnlyList<StatisticsAggregateDelta> pending)
   {
@@ -446,17 +448,20 @@ public sealed class StatisticsService : IAsyncDisposable
   private static bool Overlaps(DateTimeOffset bucketUtc, StatisticsQuery query) =>
     bucketUtc < query.EndUtc && bucketUtc.AddHours(1) > query.StartUtc;
 
-  private async Task RequestFlushAsync(CancellationToken cancellationToken)
+  private async Task RequestFlushAsync(StatisticsDeleteRequest? delete, CancellationToken cancellationToken)
   {
     var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    await _queue.Writer.WriteAsync(new QueueItem(default, true, completion, null, null, null), cancellationToken);
-    await completion.Task.WaitAsync(cancellationToken);
+    var write = new PendingWrite(delete, cancellationToken, completion);
+    await _queue.Writer.WriteAsync(new QueueItem(default, true, write, null, null, null), cancellationToken);
+    await completion.Task;
   }
+
+  private sealed record PendingWrite(StatisticsDeleteRequest? Delete, CancellationToken Token, TaskCompletionSource Completion);
 
   private readonly record struct QueueItem(
     InputActionEvent Action,
     bool Flush,
-    TaskCompletionSource? Completion,
+    PendingWrite? Write,
     StatisticsQuery? Query,
     TaskCompletionSource<StatisticsSnapshot>? StatisticsCompletion,
     TaskCompletionSource<IReadOnlyList<ApplicationStatisticsRow>>? ApplicationCompletion)
@@ -467,10 +472,6 @@ public sealed class StatisticsService : IAsyncDisposable
     public static QueueItem ApplicationQueryRequest(StatisticsQuery query, TaskCompletionSource<IReadOnlyList<ApplicationStatisticsRow>> completion) =>
       new(default, false, null, query, null, completion);
   }
-
-  private sealed record PendingStatistics(
-    IReadOnlyList<StatisticsAggregateDelta> Inputs,
-    IReadOnlyList<ApplicationStatisticsAggregateDelta> Applications);
 
   private sealed class MutableAggregate
   {
