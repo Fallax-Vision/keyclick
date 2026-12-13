@@ -268,7 +268,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
   public bool PointerEnabled { get => _settings.PointerEnabled; set { if (_settings.PointerEnabled == value) return; _settings.PointerEnabled = value; SettingChanged(nameof(PointerEnabled)); } }
   public bool WheelEnabled { get => _settings.WheelEnabled; set { if (_settings.WheelEnabled == value) return; _settings.WheelEnabled = value; SettingChanged(nameof(WheelEnabled)); } }
   public bool ResultSoundsEnabled { get => _settings.ResultSoundsEnabled; set { if (_settings.ResultSoundsEnabled == value) return; _settings.ResultSoundsEnabled = value; SettingChanged(nameof(ResultSoundsEnabled)); } }
-  public bool LaunchAtStartup { get => _settings.LaunchAtStartup; set { if (_settings.LaunchAtStartup == value) return; _startup.SetEnabled(value); _settings.LaunchAtStartup = value; Notify(nameof(LaunchAtStartup)); QueueSettingsSave(); } }
+  public bool CanManageStartup => _startup.CanManageStartup;
+  public bool LaunchAtStartup
+  {
+    get => CanManageStartup && _settings.LaunchAtStartup;
+    set
+    {
+      if (!CanManageStartup || _settings.LaunchAtStartup == value) return;
+      _startup.SetEnabled(value);
+      _settings.LaunchAtStartup = value;
+      Notify(nameof(LaunchAtStartup));
+      QueueSettingsSave();
+    }
+  }
   public bool StartMinimized { get => _settings.StartMinimized; set { if (_settings.StartMinimized == value) return; _settings.StartMinimized = value; SettingChanged(nameof(StartMinimized)); } }
   public bool CloseToTray { get => _settings.CloseToTray; set { if (_settings.CloseToTray == value) return; _settings.CloseToTray = value; SettingChanged(nameof(CloseToTray)); } }
   public bool PauseInFullscreen { get => _settings.PauseInFullscreen; set { if (_settings.PauseInFullscreen == value) return; _settings.PauseInFullscreen = value; SettingChanged(nameof(PauseInFullscreen)); } }
@@ -469,8 +481,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
   public async Task InitializeAsync()
   {
     _settings = await _store.LoadSettingsAsync();
-    _settings.LaunchAtStartup = _startup.IsEnabled();
-    if (_settings.LaunchAtStartup) _startup.SetEnabled(true);
+    if (CanManageStartup)
+    {
+      _settings.LaunchAtStartup = _startup.IsEnabled();
+      if (_settings.LaunchAtStartup) _startup.SetEnabled(true);
+    }
     var installedPacksTask = _packImports.LoadInstalledAsync();
     var shortcutsTask = _store.LoadShortcutsAsync();
     await Task.WhenAll(installedPacksTask, shortcutsTask);

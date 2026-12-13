@@ -15,7 +15,7 @@
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
-    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0">
+    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0" Padding="12">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
@@ -23,7 +23,7 @@
           <RowDefinition Height="*" />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,24">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
           <Image Width="34" Height="34" Source="pack://application:,,,/Assets/keyclick-icon.png"
                  Stretch="Uniform" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="Fant" />
           <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
@@ -33,45 +33,47 @@
         </StackPanel>
 
         <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="{StaticResource ControlCornerRadius}" Padding="12,10" Margin="0,0,0,16">
+                BorderThickness="1" CornerRadius="{StaticResource ControlCornerRadius}" Padding="10,6" Margin="0,0,0,8">
           <StackPanel>
             <TextBlock Text="{Binding SoundStateText}" FontWeight="SemiBold" />
             <TextBlock Text="{Binding ActivePackName}" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Border>
 
-        <StackPanel Grid.Row="2">
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="0" Checked="Navigation_Checked" IsChecked="True" AutomationProperties.Name="{DynamicResource NavHome}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE80F;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavHome}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="2" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavSoundPacks}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8D6;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavSoundPacks}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="3" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavMappings}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE92E;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavMappings}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="4" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavPointerStudio}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE962;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavPointerStudio}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="5" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavShortcuts}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE765;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavShortcuts}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="9" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavTypingChallenge}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7C1;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavTypingChallenge}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="1" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavStatistics}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D2;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavStatistics}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="6" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavSettings}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavSettings}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="7" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavIntegrations}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE774;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavIntegrations}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-          <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="8" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavAbout}">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE946;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavAbout}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></StackPanel>
-          </RadioButton>
-        </StackPanel>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,0,6">
+          <StackPanel>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="0" Checked="Navigation_Checked" IsChecked="True" AutomationProperties.Name="{DynamicResource NavHome}">
+              <DockPanel><TextBlock Text="&#xE80F;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavHome}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="2" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavSoundPacks}">
+              <DockPanel><TextBlock Text="&#xE8D6;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavSoundPacks}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="3" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavMappings}">
+              <DockPanel><TextBlock Text="&#xE92E;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavMappings}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="4" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavPointerStudio}">
+              <DockPanel><TextBlock Text="&#xE962;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavPointerStudio}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="5" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavShortcuts}">
+              <DockPanel><TextBlock Text="&#xE765;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavShortcuts}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="9" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavTypingChallenge}">
+              <DockPanel><TextBlock Text="&#xE7C1;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavTypingChallenge}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="1" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavStatistics}">
+              <DockPanel><TextBlock Text="&#xE9D2;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavStatistics}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="6" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavSettings}">
+              <DockPanel><TextBlock Text="&#xE713;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavSettings}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="7" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavIntegrations}">
+              <DockPanel><TextBlock Text="&#xE774;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavIntegrations}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButton}" GroupName="PrimaryNavigation" Tag="8" Checked="Navigation_Checked" AutomationProperties.Name="{DynamicResource NavAbout}">
+              <DockPanel><TextBlock Text="&#xE946;" Style="{StaticResource NavigationIcon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /><TextBlock Text="{DynamicResource NavAbout}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DockPanel>
+            </RadioButton>
+          </StackPanel>
+        </ScrollViewer>
 
         <StackPanel Grid.Row="3">
           <Button Content="{DynamicResource ToggleAllSounds}" Command="{Binding ToggleSoundsCommand}" />
@@ -979,7 +981,8 @@
             <Border Style="{StaticResource Card}">
               <StackPanel>
                 <TextBlock Text="{DynamicResource WindowsBehavior}" Style="{StaticResource SectionTitle}" />
-                <CheckBox Content="{DynamicResource LaunchAtStartup}" IsChecked="{Binding LaunchAtStartup}" />
+                <CheckBox Content="{DynamicResource LaunchAtStartup}" IsChecked="{Binding LaunchAtStartup}"
+                          Visibility="{Binding CanManageStartup, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 <CheckBox Content="{DynamicResource StartMinimized}" IsChecked="{Binding StartMinimized}" />
                 <CheckBox Content="{DynamicResource CloseMinimizeTray}" IsChecked="{Binding CloseToTray}" />
                 <CheckBox Content="{DynamicResource PauseFullscreen}" IsChecked="{Binding PauseInFullscreen}" />

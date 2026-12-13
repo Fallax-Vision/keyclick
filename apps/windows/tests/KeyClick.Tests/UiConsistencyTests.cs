@@ -54,7 +54,13 @@ public sealed class UiConsistencyTests
     Assert.Equal(10, Count(mainXaml, "Style=\"{StaticResource NavigationIcon}\""));
     Assert.Contains("GroupName=\"PrimaryNavigation\"", mainXaml);
     Assert.DoesNotContain("ActiveMarker", appXaml);
-    Assert.Contains("<Setter Property=\"Margin\" Value=\"0,0,15,0\" />", appXaml);
+    var navigation = Assert.Single(XDocument.Parse(mainXaml).Descendants(Presentation + "ScrollViewer"),
+      viewer => viewer.Descendants(Presentation + "RadioButton").Any(item => (string?)item.Attribute("GroupName") == "PrimaryNavigation"));
+    Assert.Equal("Auto", (string?)navigation.Attribute("VerticalScrollBarVisibility"));
+    Assert.Equal("Disabled", (string?)navigation.Attribute("HorizontalScrollBarVisibility"));
+    Assert.Equal(10, navigation.Descendants(Presentation + "RadioButton").Count());
+    Assert.DoesNotContain("ToggleAllSounds", navigation.ToString());
+    Assert.Contains("Visibility=\"{Binding CanManageStartup, Converter={StaticResource BooleanToVisibilityConverter}}\"", mainXaml);
     Assert.Contains("Property=\"IsChecked\" Value=\"True\"", appXaml);
     Assert.Contains("Value=\"{DynamicResource SelectionBrush}\"", appXaml);
     Assert.Contains("x:Name=\"StatisticsSectionTabs\"", mainXaml);

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using KeyClick.Core;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 
@@ -7,19 +8,34 @@ namespace KeyClick.Infrastructure.Windows;
 
 public sealed class StartupService(AppPaths paths)
 {
-  private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+  private readonly string _runKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+  internal StartupService(AppPaths paths, string runKey) : this(paths) => _runKey = runKey;
+
+  public bool CanManageStartup => paths.Mode == DistributionMode.Installed;
+  private string Command => $"\"{paths.Launcher}\" --startup";
+
+  private bool OwnsEntry(string? command) =>
+    string.Equals(command, Command, StringComparison.OrdinalIgnoreCase) ||
+    string.Equals(command, $"\"{Path.Combine(paths.Root, "KeyClick.exe")}\" --startup", StringComparison.OrdinalIgnoreCase);
 
   public bool IsEnabled()
   {
-    using var key = Registry.CurrentUser.OpenSubKey(RunKey, false);
-    return key?.GetValue("KeyClick") is string;
+    if (!CanManageStartup) return false;
+    using var key = Registry.CurrentUser.OpenSubKey(_runKey, false);
+    return OwnsEntry(key?.GetValue("KeyClick") as string);
   }
 
   public void SetEnabled(bool enabled)
   {
-    using var key = Registry.CurrentUser.CreateSubKey(RunKey, true);
-    if (enabled) key.SetValue("KeyClick", $"\"{paths.Launcher}\" --startup");
-    else key.DeleteValue("KeyClick", false);
+    if (!CanManageStartup) return;
+    using var key = Registry.CurrentUser.CreateSubKey(_runKey, true);
+    var current = key.GetValue("KeyClick") as string;
+    if (enabled)
+    {
+      if (!string.Equals(current, Command, StringComparison.OrdinalIgnoreCase)) key.SetValue("KeyClick", Command);
+    }
+    else if (OwnsEntry(current)) key.DeleteValue("KeyClick", false);
   }
 }
 
