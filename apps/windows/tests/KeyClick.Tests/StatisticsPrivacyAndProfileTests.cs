@@ -134,7 +134,11 @@ public sealed class StatisticsPrivacyAndProfileTests
     await store.SaveWellnessAchievementAsync(new("goal", "keyboard", new(2026, 8, 12), 10, 10, bucket));
     var transfer = new ProfileTransferService(paths, store, store);
     var file = Path.Combine(folder.Path, "wellness.keyclickprofile");
-    await transfer.ExportAsync(file, new(SettingsAndMappings: false, WellnessAchievements: true));
+    var wellness = await transfer.PrepareExportAsync(new(SettingsAndMappings: false, WellnessAchievements: true));
+    Assert.Null(wellness.Summary.StatisticsBuckets);
+    Assert.Null(wellness.Summary.Overrides);
+    Assert.Equal(1, wellness.Summary.WellnessAchievements);
+    await wellness.SaveAsync(file);
     var bytes = await File.ReadAllBytesAsync(file);
     using (var archive = new ZipArchive(new MemoryStream(bytes[9..])))
     using (var data = await JsonDocument.ParseAsync(archive.GetEntry("statistics.json")!.Open()))
@@ -186,6 +190,11 @@ public sealed class StatisticsPrivacyAndProfileTests
     await using var connection = new SqliteConnection($"Data Source={paths.Database};Pooling=False");
     await connection.OpenAsync();
     using var command = connection.CreateCommand();
+    var states = new List<StatisticsSaveState>();
+    service.SaveStateChanged += () => states.Add(service.SaveState);
+    Assert.Equal(StatisticsSaveState.Ready, service.SaveState);
+    await service.FlushAsync();
+    Assert.Empty(states);
     command.CommandText = $"CREATE TRIGGER fail_write BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'test'); END;";
     await command.ExecuteNonQueryAsync();
     var query = new StatisticsQuery(DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1));
@@ -194,11 +203,14 @@ public sealed class StatisticsPrivacyAndProfileTests
       new(InputKind.KeyboardKey, 30, DeviceFamily: DeviceFamily.Keyboard),
       65, KeyVariant.Base, InputGroup.Letters, InputPhase.Down, Stopwatch.GetTimestamp(), "Writer.exe")));
     await Assert.ThrowsAsync<SqliteException>(() => service.DeleteAsync(request));
+    Assert.Equal(StatisticsSaveState.Failed, service.SaveState);
     command.CommandText = "DROP TRIGGER fail_write;";
     await command.ExecuteNonQueryAsync();
     Assert.Equal(1, (await service.QueryAsync(query)).KeyboardPresses);
     Assert.Equal(1, Assert.Single(await service.QueryApplicationAsync(query)).KeyboardPresses);
     await service.FlushAsync();
+    Assert.Equal(new[] { StatisticsSaveState.Pending, StatisticsSaveState.Saving, StatisticsSaveState.Failed,
+      StatisticsSaveState.Saving, StatisticsSaveState.Saved }, states);
     Assert.Equal(1, (await store.QueryStatisticsAsync(query)).KeyboardPresses);
     Assert.Equal(1, Assert.Single(await store.QueryApplicationStatisticsAsync(query)).KeyboardPresses);
     await service.DeleteAsync(request);
@@ -208,6 +220,47 @@ public sealed class StatisticsPrivacyAndProfileTests
       new(InputKind.KeyboardKey, 30, DeviceFamily: DeviceFamily.Keyboard),
       65, KeyVariant.Base, InputGroup.Letters, InputPhase.Down, Stopwatch.GetTimestamp())));
     Assert.Equal(1, (await service.QueryAsync(query)).PeakTypingKeysPerMinute);
+  }
+
+  [Fact]
+  public async Task Preview_matches_the_frozen_profile_and_cancel_keeps_the_previous_file()
+  {
+    using var folder = new TemporaryFolder();
+    var paths = new AppPaths(folder.Path);
+    await using var store = new SqliteAppStore(paths);
+    await store.InitializeAsync();
+    var bucket = new DateTimeOffset(2026, 8, 12, 10, 0, 0, TimeSpan.Zero);
+    await store.MergeStatisticsAsync([
+      new(new(bucket, InputKind.KeyboardKey, DeviceFamily.Keyboard, 30, false, InputGroup.Letters), 10, 900, 900, 0, 10, 0, 1)
+    ]);
+    var media = Path.Combine(paths.Sounds, "sample.wav");
+    await File.WriteAllBytesAsync(media, [1, 2, 3]);
+    await File.WriteAllTextAsync(Path.Combine(paths.Sounds, "ignored.txt"), "excluded");
+    var profiles = new ProfileTransferService(paths, store, store);
+    var prepared = await profiles.PrepareExportAsync(new(Statistics: true, CustomPacksAndAudio: true));
+    Assert.False(prepared.Summary.Encrypted);
+    Assert.NotNull(prepared.Summary.Overrides);
+    Assert.Equal(1, prepared.Summary.StatisticsBuckets);
+    Assert.Equal(1, prepared.Summary.InputRows);
+    Assert.Null(prepared.Summary.WellnessAchievements);
+    Assert.Null(prepared.Summary.SavedPrompts);
+    Assert.Equal(1, prepared.Summary.Sounds);
+    Assert.Equal(0, prepared.Summary.Packs);
+    var file = Path.Combine(folder.Path, "selected.keyclickprofile");
+    Assert.False(File.Exists(file));
+    await File.WriteAllTextAsync(file, "previous");
+    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => prepared.SaveAsync(file, new CancellationToken(true)));
+    Assert.Equal("previous", await File.ReadAllTextAsync(file));
+    Assert.Empty(Directory.GetFiles(folder.Path, "*.tmp"));
+    File.Delete(media);
+    await store.MergeStatisticsAsync([
+      new(new(bucket.AddHours(1), InputKind.KeyboardKey, DeviceFamily.Keyboard, 30, false, InputGroup.Letters), 2, 900, 900, 0, 2, 0, 2)
+    ]);
+    await prepared.SaveAsync(file);
+    Assert.Equal(prepared.Length, new FileInfo(file).Length);
+    var preview = await profiles.PreviewAsync(file, null);
+    Assert.Equal(1, preview.MediaFileCount);
+    Assert.Equal(1, preview.StatisticsBucketCount);
   }
 
   [Fact]

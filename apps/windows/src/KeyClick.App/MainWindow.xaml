@@ -219,6 +219,22 @@
           <StackPanel Style="{StaticResource PageContent}" DataContext="{Binding Statistics}">
             <TextBlock Text="{DynamicResource NavStatistics}" Style="{StaticResource PageTitle}" />
             <TextBlock Text="{DynamicResource StatisticsIntro}" Style="{StaticResource PageIntro}" />
+            <DockPanel Margin="0,0,0,12" MinHeight="40">
+              <Button DockPanel.Dock="Right" Content="{Binding SaveLabel}" Click="SaveStatistics_Click" Margin="12,0,0,0"
+                      Visibility="{Binding CanSave, Converter={StaticResource BooleanToVisibilityConverter}}" />
+              <TextBlock Text="{Binding SaveStatus}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" VerticalAlignment="Center">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding SaveFailed}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </DockPanel>
             <Border Style="{StaticResource Card}">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>

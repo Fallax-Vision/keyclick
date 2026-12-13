@@ -34,12 +34,31 @@ public sealed class StorageRetentionTests
   }
 
   [Fact]
+  public async Task Snapshot_cleanup_only_removes_abandoned_managed_staging_files()
+  {
+    using var folder = new TemporaryFolder();
+    var paths = new AppPaths(Path.Combine(folder.Path, "state"));
+    paths.EnsureCreated();
+    var old = Path.Combine(paths.Backups, $".snapshot-{Guid.NewGuid():N}.tmp");
+    var current = Path.Combine(paths.Backups, $".snapshot-{Guid.NewGuid():N}.tmp");
+    var unrelated = Path.Combine(paths.Backups, ".snapshot-personal.tmp");
+    foreach (var path in new[] { old, current, unrelated }) await File.WriteAllTextAsync(path, "temporary");
+    File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-2));
+    File.SetLastWriteTimeUtc(unrelated, DateTime.UtcNow.AddDays(-2));
+    await new StorageRetentionService(paths).ApplyAsync();
+    Assert.False(File.Exists(old));
+    Assert.True(File.Exists(current));
+    Assert.True(File.Exists(unrelated));
+  }
+
+  [Fact]
   public async Task Validated_backup_rotation_keeps_three_general_and_one_of_each_safety_role()
   {
     using var folder = new TemporaryFolder();
     var paths = new AppPaths(Path.Combine(folder.Path, "state"));
     paths.EnsureCreated();
-    await File.WriteAllTextAsync(paths.Database, "database");
+    await using var store = new SqliteAppStore(paths);
+    await store.InitializeAsync();
     var backups = new BackupService(paths);
 
     for (var index = 0; index < 5; index++) await backups.CreateAsync();

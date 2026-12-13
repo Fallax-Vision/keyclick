@@ -73,6 +73,14 @@ public sealed class StorageRetentionService(AppPaths paths)
 
   private void PruneBackups(CancellationToken cancellationToken)
   {
+    var cutoff = DateTime.UtcNow.Subtract(TransientFileLifetime);
+    foreach (var file in ManagedFiles(paths.Backups, ".snapshot-*.tmp"))
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+      if (file.LastWriteTimeUtc < cutoff && Guid.TryParseExact(Path.GetFileNameWithoutExtension(file.Name)[".snapshot-".Length..], "N", out _))
+        TryDelete(file);
+    }
+
     var backups = ManagedFiles(paths.Backups, "KeyClick-*.zip")
       .OrderByDescending(file => file.LastWriteTimeUtc)
       .ToList();

@@ -89,6 +89,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     RebuildChartSeriesOptions();
     RebuildChartOptions();
     _service.DataChanged += StatisticsDataChanged;
+    _service.SaveStateChanged += SaveStateChanged;
   }
 
   public event PropertyChangedEventHandler? PropertyChanged;
@@ -159,6 +160,10 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
   }
   public bool IsLoading { get => _loading; private set { _loading = value; Notify(); } }
   public string QueueDiagnostics => _localization.Format("StatisticsQueueDiagnosticsFormat", _service.OverflowCount);
+  public string SaveStatus => _localization.Get($"StatisticsSave{_service.SaveState}");
+  public bool CanSave => _service.SaveState is StatisticsSaveState.Pending or StatisticsSaveState.Failed;
+  public bool SaveFailed => _service.SaveState == StatisticsSaveState.Failed;
+  public string SaveLabel => _localization.Get(SaveFailed ? "StatisticsSaveRetry" : "StatisticsSaveNow");
   public bool FunStatsVisible => _settings.FunStatsEnabled;
   public bool ReducedMotion => _settings.ReducedMotion;
   public string ChartAccessibleSummary => ChartModel is null
@@ -393,6 +398,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     _visibleRefresh = null;
     _statisticsVisible = visible;
     if (!visible) return;
+    NotifySaveState();
     _visibleRefresh = new CancellationTokenSource();
     _ = RefreshAsync(_visibleRefresh.Token);
   }
@@ -611,6 +617,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
 
   public void RefreshLocalization()
   {
+    NotifySaveState();
     Notify(nameof(PeriodOptions), nameof(HomeFunStatsPeriodOptions), nameof(ComparisonOptions), nameof(HeatmapPeriodOptions),
       nameof(PointerDeviceFilterOptions), nameof(FunFactRotationOptions), nameof(FunStatsCopyModeOptions),
       nameof(ChartMetricFamilyOptions), nameof(CustomMetricOptions), nameof(QueueDiagnostics), nameof(CurrentPeriodLabel), nameof(HomeFunStatsPeriodLabel),
@@ -627,9 +634,17 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
   public void Dispose()
   {
     _service.DataChanged -= StatisticsDataChanged;
+    _service.SaveStateChanged -= SaveStateChanged;
     _visibleRefresh?.Cancel();
     _visibleRefresh?.Dispose();
   }
+
+  private void SaveStateChanged()
+  {
+    if (_statisticsVisible) System.Windows.Application.Current?.Dispatcher.InvokeAsync(NotifySaveState);
+  }
+
+  private void NotifySaveState() => Notify(nameof(SaveStatus), nameof(CanSave), nameof(SaveFailed), nameof(SaveLabel));
 
   private void StatisticsDataChanged()
   {

@@ -394,17 +394,27 @@ public partial class MainWindow : Window
     });
   }
 
+  private async void SaveStatistics_Click(object sender, RoutedEventArgs e)
+  {
+    if (_viewModel.Statistics is not { } statistics) return;
+    await RunUiActionAsync(sender, async () =>
+    {
+      try { await statistics.FlushAsync(); }
+      catch (Exception) when (statistics.SaveFailed) { /* The inline status offers retry. */ }
+    });
+  }
+
   private async void ExportProfile_Click(object sender, RoutedEventArgs e)
   {
-    var options = new ProfileExportWindow { Owner = this };
-    if (options.ShowDialog() != true) return;
+    var options = new ProfileExportWindow(_viewModel) { Owner = this };
+    if (options.ShowDialog() != true || options.Prepared is not { } prepared) return;
     var dialog = new SaveFileDialog { Title = L.Get("ExportProfile"), Filter = L.Get("FilterProfile"), FileName = $"KeyClick-{DateTime.Now:yyyy-MM-dd}.keyclickprofile" };
     if (dialog.ShowDialog(this) != true) return;
     await RunUiActionAsync(sender, async () =>
     {
       try
       {
-        await _viewModel.ExportProfileAsync(dialog.FileName, options.Options);
+        await prepared.SaveAsync(dialog.FileName);
         MessageBox.Show(this, L.Get("ProfileExported"), L.Get("ExportProfile"), MessageBoxButton.OK, MessageBoxImage.Information);
       }
       catch (Exception exception) { MessageBox.Show(this, exception.Message, L.Get("ExportProfile"), MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -465,18 +475,23 @@ public partial class MainWindow : Window
   {
     var dialog = new OpenFileDialog { Title = L.Get("RestoreBackupDialog"), Filter = L.Get("FilterBackup") };
     if (dialog.ShowDialog(this) != true) return;
-    if (MessageBox.Show(this, L.Get("RestoreBackupQuestion"), L.Get("RestoreBackupTitle"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+    using var preview = new TransferPreviewWindow(this, _viewModel, dialog.FileName);
+    if (preview.ShowDialog() != true || preview.Backup is not { } backup) return;
     await RunUiActionAsync(sender, async () =>
     {
       try
       {
-        await _viewModel.PrepareRestoreAsync(dialog.FileName);
         var launcher = ((App)Application.Current).Paths.Launcher;
         if (!File.Exists(launcher)) throw new InvalidOperationException(L.Get("RestoreLauncherRequired"));
+        var safetyBackup = await _viewModel.CreateBackupNowAsync(BackupReason.PreDestructiveAction);
+        _viewModel.ReportStatus(L.Format("BackupValidatedFormat", safetyBackup));
         var start = new ProcessStartInfo(launcher) { UseShellExecute = true };
         start.ArgumentList.Add("--restore-backup");
         start.ArgumentList.Add(dialog.FileName);
-        Process.Start(start);
+        start.ArgumentList.Add("--restore-sha256");
+        start.ArgumentList.Add(backup.Sha256);
+        var launchError = L.Get("RestoreLauncherRequired");
+        using var process = await Task.Run(() => Process.Start(start)) ?? throw new InvalidOperationException(launchError);
         ((App)Application.Current).ExitApplication();
       }
       catch (Exception exception) { MessageBox.Show(this, exception.Message, L.Get("RestoreFailed"), MessageBoxButton.OK, MessageBoxImage.Warning); }

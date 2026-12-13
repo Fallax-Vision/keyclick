@@ -23,6 +23,8 @@ public sealed record StatisticsCapturePolicy(
     new Dictionary<string, DeviceFamily>(settings.DeviceClassifications, StringComparer.Ordinal));
 }
 
+public enum StatisticsSaveState { Ready, Pending, Saving, Saved, Failed }
+
 public sealed class StatisticsService : IAsyncDisposable
 {
   private const int QueueCapacity = 8192;
@@ -33,6 +35,7 @@ public sealed class StatisticsService : IAsyncDisposable
   private readonly Timer _flushTimer;
   private StatisticsCapturePolicy _policy;
   private long _overflowCount;
+  private volatile StatisticsSaveState _saveState;
 
   public StatisticsService(IStatisticsStore store, AppSettings initialSettings)
   {
@@ -51,6 +54,15 @@ public sealed class StatisticsService : IAsyncDisposable
 
   public long OverflowCount => Interlocked.Read(ref _overflowCount);
   public event Action? DataChanged;
+  public StatisticsSaveState SaveState => _saveState;
+  public event Action? SaveStateChanged;
+
+  private void SetSaveState(StatisticsSaveState state)
+  {
+    if (_saveState == state) return;
+    _saveState = state;
+    SaveStateChanged?.Invoke();
+  }
 
   public void UpdatePolicy(AppSettings settings)
   {
@@ -200,6 +212,8 @@ public sealed class StatisticsService : IAsyncDisposable
       var bucket = new DateTimeOffset(nowUtc.Year, nowUtc.Month, nowUtc.Day, nowUtc.Hour, 0, 0, TimeSpan.Zero);
       if (activeBucket is not null && activeBucket != bucket) await FlushAsync(aggregates, applicationAggregates);
       activeBucket = bucket;
+      if (_saveState is StatisticsSaveState.Ready or StatisticsSaveState.Saved)
+        SetSaveState(StatisticsSaveState.Pending);
 
       var key = new StatisticsAggregateKey(bucket, action.Input.Kind, action.Input.DeviceFamily, action.Input.Code, action.Input.Extended, action.Group);
       if (!aggregates.TryGetValue(key, out var aggregate)) aggregates[key] = aggregate = new MutableAggregate();
@@ -260,6 +274,8 @@ public sealed class StatisticsService : IAsyncDisposable
     Dictionary<ApplicationStatisticsAggregateKey, MutableApplicationAggregate> applicationAggregates)
   {
     // Only the consumer mutates these buffers. Keep each one intact until its transaction commits.
+    if (aggregates.Count == 0 && applicationAggregates.Count == 0) return null;
+    SetSaveState(StatisticsSaveState.Saving);
     Exception? failure = null;
     var revision = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     if (aggregates.Count > 0)
@@ -280,6 +296,7 @@ public sealed class StatisticsService : IAsyncDisposable
       }
       catch (Exception exception) { failure ??= exception; }
     }
+    SetSaveState(failure is null ? StatisticsSaveState.Saved : StatisticsSaveState.Failed);
     return failure;
   }
 

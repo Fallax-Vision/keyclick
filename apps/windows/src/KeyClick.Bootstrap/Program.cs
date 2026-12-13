@@ -78,10 +78,12 @@ internal static class Program
       if (restoreIndex >= 0)
       {
         if (restoreIndex + 1 >= args.Length) throw new InvalidDataException("A restore archive path is required.");
-        ApplyRestore(dataRoot, args[restoreIndex + 1]);
+        var hashIndex = Array.FindIndex(args, value => value.Equals("--restore-sha256", StringComparison.OrdinalIgnoreCase));
+        var expectedHash = hashIndex < 0 ? null : args.ElementAtOrDefault(hashIndex + 1) ?? string.Empty;
+        ApplyRestore(dataRoot, args[restoreIndex + 1], expectedHash);
       }
       var reservedValueIndexes = new HashSet<int>();
-      foreach (var option in new[] { "--data-root", "--launcher", "--restore-backup" })
+      foreach (var option in new[] { "--data-root", "--launcher", "--restore-backup", "--restore-sha256" })
       {
         var index = Array.FindIndex(args, value => value.Equals(option, StringComparison.OrdinalIgnoreCase));
         if (index >= 0) { reservedValueIndexes.Add(index); if (index + 1 < args.Length) reservedValueIndexes.Add(index + 1); }
@@ -483,7 +485,7 @@ internal static class Program
       throw new InvalidOperationException("KeyClick is still running. Close it and try uninstalling again.");
   }
 
-  private static void ApplyRestore(string root, string archivePath)
+  internal static void ApplyRestore(string root, string archivePath, string? expectedHash)
   {
     var archiveInfo = new FileInfo(archivePath);
     if (!archiveInfo.Exists) throw new FileNotFoundException("The selected backup no longer exists.", archivePath);
@@ -494,7 +496,16 @@ internal static class Program
     Directory.CreateDirectory(temporary);
     try
     {
-      using var archive = ZipFile.OpenRead(archivePath);
+      using var file = File.OpenRead(archivePath);
+      if (expectedHash is not null)
+      {
+        if (!string.Equals(expectedHash, Convert.ToHexString(SHA256.HashData(file)), StringComparison.OrdinalIgnoreCase))
+          throw new InvalidDataException(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr"
+            ? "La sauvegarde a changé depuis sa prévisualisation. Restauration annulée."
+            : "The backup has changed since preview. Restore canceled.");
+        file.Position = 0;
+      }
+      using var archive = new ZipArchive(file, ZipArchiveMode.Read);
       if (archive.Entries.Count is 0 or > 10_000) throw new InvalidDataException("The backup contains an invalid number of entries.");
       long expanded = 0;
       var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

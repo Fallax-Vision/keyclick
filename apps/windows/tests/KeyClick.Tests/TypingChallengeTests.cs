@@ -125,7 +125,12 @@ public sealed class TypingChallengeTests
     await Assert.ThrowsAsync<InvalidDataException>(() => profiles.ExportAsync(Path.Combine(folder.Path, "plain.keyclickprofile"), new(ChallengePrompts: true)));
 
     var protectedProfile = Path.Combine(folder.Path, "protected.keyclickprofile");
-    await profiles.ExportAsync(protectedProfile, new(ChallengeHistory: true, ChallengePrompts: true, Password: "correct horse battery staple"));
+    var prepared = await profiles.PrepareExportAsync(new(ChallengeHistory: true, ChallengePrompts: true, Password: "correct horse battery staple"));
+    Assert.True(prepared.Summary.Encrypted);
+    Assert.Equal(1, prepared.Summary.ChallengeResults);
+    Assert.Equal(1, prepared.Summary.SavedPrompts);
+    Assert.DoesNotContain(secret, prepared.Summary.ToString(), StringComparison.Ordinal);
+    await prepared.SaveAsync(protectedProfile);
     Assert.True(await profiles.RequiresPasswordAsync(protectedProfile));
     var preview = await profiles.PreviewAsync(protectedProfile, "correct horse battery staple");
     Assert.Equal(1, preview.ChallengeResultCount);

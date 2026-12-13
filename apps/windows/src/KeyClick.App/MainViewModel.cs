@@ -647,16 +647,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
   {
     await SaveSettingsNowAsync();
     if (Statistics is not null) await Statistics.FlushAsync();
-    await _store.CheckpointAsync();
     return await _backup.CreateAsync(reason);
   }
 
-  public async Task PrepareRestoreAsync(string archivePath)
-  {
-    await _backup.ValidateAsync(archivePath);
-    var safetyBackup = await CreateBackupNowAsync(BackupReason.PreDestructiveAction);
-    StatusMessage = _localization.Format("BackupValidatedFormat", safetyBackup);
-  }
+  public Task<BackupPreview> PreviewRestoreAsync(string archivePath, CancellationToken cancellationToken) =>
+    _backup.PreviewAsync(archivePath, cancellationToken);
 
   public async Task ResetSettingsAsync()
   {
@@ -872,12 +867,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     });
   }
 
-  public async Task ExportProfileAsync(string path, ProfileExportOptions options)
+  public async Task<PreparedProfileExport> PrepareProfileExportAsync(ProfileExportOptions options, CancellationToken cancellationToken)
   {
     var profiles = _profiles ?? throw new InvalidOperationException("Profile transfer is unavailable.");
     if (options.SettingsAndMappings) await SaveSettingsNowAsync();
-    if (options.Statistics && Statistics is not null) await Statistics.FlushAsync();
-    await profiles.ExportAsync(path, options);
+    if (options.Statistics && Statistics is not null) await Statistics.FlushAsync(cancellationToken);
+    return await profiles.PrepareExportAsync(options, cancellationToken);
   }
   public Task<bool> ProfileRequiresPasswordAsync(string path) => (_profiles ?? throw new InvalidOperationException("Profile transfer is unavailable.")).RequiresPasswordAsync(path);
   public Task<ProfileImportPreview> PreviewProfileAsync(string path, string? password) => (_profiles ?? throw new InvalidOperationException("Profile transfer is unavailable.")).PreviewAsync(path, password);

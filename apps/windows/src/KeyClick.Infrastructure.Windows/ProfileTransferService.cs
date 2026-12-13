@@ -7,6 +7,36 @@ using KeyClick.Core;
 
 namespace KeyClick.Infrastructure.Windows;
 
+public sealed record ProfileExportSummary(
+  bool Encrypted, int? Overrides = null, int Groups = 0, int Shortcuts = 0, int? Packs = null, int Sounds = 0,
+  int? StatisticsBuckets = null, int InputRows = 0, int? WellnessAchievements = null, int? ChallengeResults = null,
+  int ChallengeAchievements = 0, int? SavedPrompts = null);
+
+public sealed class PreparedProfileExport
+{
+  private readonly byte[] _contents;
+  public ProfileExportSummary Summary { get; }
+  public long Length => _contents.LongLength;
+
+  internal PreparedProfileExport(ProfileExportSummary summary, byte[] contents)
+  {
+    Summary = summary;
+    _contents = contents;
+  }
+
+  public async Task SaveAsync(string destination, CancellationToken cancellationToken = default)
+  {
+    var temporary = $"{destination}.{Guid.NewGuid():N}.tmp";
+    try
+    {
+      await File.WriteAllBytesAsync(temporary, _contents, cancellationToken).ConfigureAwait(false);
+      cancellationToken.ThrowIfCancellationRequested();
+      File.Move(temporary, destination, overwrite: true);
+    }
+    finally { File.Delete(temporary); }
+  }
+}
+
 public sealed class ProfileTransferService(AppPaths paths, IAppStore appStore, IStatisticsStore statisticsStore, ITypingChallengeStore? challengeStore = null)
 {
   private const int SchemaVersion = 2;
@@ -20,10 +50,20 @@ public sealed class ProfileTransferService(AppPaths paths, IAppStore appStore, I
 
   public async Task ExportAsync(string destination, ProfileExportOptions options, CancellationToken cancellationToken = default)
   {
+    var prepared = await PrepareExportAsync(options, cancellationToken);
+    await prepared.SaveAsync(destination, cancellationToken);
+  }
+
+  public Task<PreparedProfileExport> PrepareExportAsync(ProfileExportOptions options, CancellationToken cancellationToken = default) =>
+    Task.Run(() => BuildExportAsync(options, cancellationToken), cancellationToken);
+
+  private async Task<PreparedProfileExport> BuildExportAsync(ProfileExportOptions options, CancellationToken cancellationToken)
+  {
     if (options.ChallengePrompts && string.IsNullOrWhiteSpace(options.Password))
       throw new InvalidDataException("Saved typing prompts require a password-protected profile.");
     var sections = new List<string>();
     var entries = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    var summary = new ProfileExportSummary(!string.IsNullOrEmpty(options.Password));
     if (options.SettingsAndMappings)
     {
       sections.Add("settings-mappings");
@@ -38,6 +78,7 @@ public sealed class ProfileTransferService(AppPaths paths, IAppStore appStore, I
       }
       var payload = new SettingsPayload(settings, overrides, groups, await appStore.LoadShortcutsAsync(cancellationToken));
       entries["settings.json"] = JsonSerializer.SerializeToUtf8Bytes(payload, Json);
+      summary = summary with { Overrides = overrides.Count, Groups = groups.Count, Shortcuts = payload.Shortcuts.Count };
     }
     if (options.Statistics || options.WellnessAchievements)
     {
@@ -47,29 +88,51 @@ public sealed class ProfileTransferService(AppPaths paths, IAppStore appStore, I
         ? await statisticsStore.ExportStatisticsAsync(options.WellnessAchievements, cancellationToken)
         : new StatisticsTransferBundle([], [], [], await statisticsStore.LoadWellnessAchievementsAsync(cancellationToken));
       entries["statistics.json"] = JsonSerializer.SerializeToUtf8Bytes(bundle, Json);
+      summary = summary with
+      {
+        StatisticsBuckets = options.Statistics ? bundle.Summaries.Count : null,
+        InputRows = bundle.Inputs.Count,
+        WellnessAchievements = options.WellnessAchievements ? bundle.Achievements.Count : null
+      };
     }
     if (options.CustomPacksAndAudio)
     {
       sections.Add("custom-packs-audio");
       AddMedia(entries, paths.Packs, "media/packs", [".json"], cancellationToken);
       AddMedia(entries, paths.Sounds, "media/sounds", [".wav", ".mp3", ".ogg"], cancellationToken);
+      summary = summary with
+      {
+        Packs = entries.Keys.Count(name => name.StartsWith("media/packs/", StringComparison.Ordinal)),
+        Sounds = entries.Keys.Count(name => name.StartsWith("media/sounds/", StringComparison.Ordinal))
+      };
     }
     if (options.ChallengeHistory || options.ChallengePrompts)
     {
       if (challengeStore is null) throw new InvalidOperationException("Typing challenge transfer is unavailable.");
       if (options.ChallengeHistory) sections.Add("challenge-history");
       if (options.ChallengePrompts) sections.Add("challenge-prompts");
-      entries["challenges.json"] = JsonSerializer.SerializeToUtf8Bytes(
-        await challengeStore.ExportTypingChallengesAsync(options.ChallengeHistory, options.ChallengePrompts, cancellationToken), Json);
+      var challenges = await challengeStore.ExportTypingChallengesAsync(options.ChallengeHistory, options.ChallengePrompts, cancellationToken);
+      entries["challenges.json"] = JsonSerializer.SerializeToUtf8Bytes(challenges, Json);
+      summary = summary with
+      {
+        ChallengeResults = options.ChallengeHistory ? challenges.Results.Count : null,
+        ChallengeAchievements = challenges.Achievements.Count,
+        SavedPrompts = options.ChallengePrompts ? challenges.Prompts.Count : null
+      };
     }
 
+    cancellationToken.ThrowIfCancellationRequested();
     var hashes = entries.ToDictionary(item => item.Key, item => Convert.ToHexString(SHA256.HashData(item.Value)).ToLowerInvariant(), StringComparer.Ordinal);
     var manifest = new ProfileManifest(SchemaVersion, DateTimeOffset.UtcNow, typeof(ProfileTransferService).Assembly.GetName().Version?.ToString(3) ?? "1.0.0", sections, !string.IsNullOrEmpty(options.Password), hashes);
     entries["manifest.json"] = JsonSerializer.SerializeToUtf8Bytes(manifest, Json);
+    if (entries.Count > 1024 || entries.Values.Any(value => value.LongLength > 300L * 1024 * 1024) ||
+        entries.Values.Sum(value => value.LongLength) > MaxProfileBytes)
+      throw new InvalidDataException("The expanded profile exceeds its safety limit.");
     var archive = CreateArchive(entries);
+    cancellationToken.ThrowIfCancellationRequested();
     var output = string.IsNullOrEmpty(options.Password) ? WrapPlain(archive) : Encrypt(archive, options.Password);
     if (output.LongLength > MaxProfileBytes) throw new InvalidDataException("The profile is larger than the 500 MB safety limit.");
-    await File.WriteAllBytesAsync(destination, output, cancellationToken);
+    return new PreparedProfileExport(summary, output);
   }
 
   public async Task<bool> RequiresPasswordAsync(string source, CancellationToken cancellationToken = default)
@@ -255,10 +318,15 @@ public sealed class ProfileTransferService(AppPaths paths, IAppStore appStore, I
   private static void AddMedia(Dictionary<string, byte[]> entries, string directory, string prefix, IReadOnlyCollection<string> extensions, CancellationToken cancellationToken)
   {
     if (!Directory.Exists(directory)) return;
+    var remaining = MaxProfileBytes - entries.Values.Sum(value => value.LongLength);
     foreach (var file in Directory.EnumerateFiles(directory).Take(512))
     {
       cancellationToken.ThrowIfCancellationRequested();
-      if (!extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase) || new FileInfo(file).Length > 300L * 1024 * 1024) continue;
+      if (!extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)) continue;
+      var length = new FileInfo(file).Length;
+      if (length > 300L * 1024 * 1024) continue;
+      if (length > remaining) throw new InvalidDataException("The expanded profile exceeds its safety limit.");
+      remaining -= length;
       entries[$"{prefix}/{Path.GetFileName(file)}"] = File.ReadAllBytes(file);
     }
   }
