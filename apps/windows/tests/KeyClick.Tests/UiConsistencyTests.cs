@@ -27,6 +27,20 @@ public sealed class UiConsistencyTests
   }
 
   [Fact]
+  public void Primary_buttons_use_the_theme_for_fill_outline_and_label()
+  {
+    var document = XDocument.Load(Path.Combine(FindRepositoryRoot(), "apps", "windows", "src", "KeyClick.App", "App.xaml"));
+    var accent = Assert.Single(document.Descendants(Presentation + "Style"),
+      style => (string?)style.Attribute(Xaml + "Key") == "AccentButton");
+    var setters = accent.Elements(Presentation + "Setter");
+    Assert.Contains(setters, s => (string?)s.Attribute("Property") == "Background" && (string?)s.Attribute("Value") == "{DynamicResource ActionBrush}");
+    Assert.Contains(setters, s => (string?)s.Attribute("Property") == "BorderBrush" && (string?)s.Attribute("Value") == "{DynamicResource AccentBorderBrush}");
+    var content = Assert.Single(accent.Descendants(Presentation + "ContentPresenter"));
+    Assert.Equal("{TemplateBinding Foreground}", (string?)content.Attribute("TextElement.Foreground"));
+    Assert.DoesNotContain(accent.Descendants().Attributes(), attribute => attribute.Value == "Black");
+  }
+
+  [Fact]
   public void Pages_cards_and_accent_content_use_shared_layout_resources()
   {
     var repositoryRoot = FindRepositoryRoot();
@@ -74,9 +88,9 @@ public sealed class UiConsistencyTests
     Assert.Contains("<Setter Property=\"HorizontalContentAlignment\" Value=\"Stretch\" />", appXaml);
     Assert.Contains("<Setter Property=\"Panel.ZIndex\" Value=\"1\" />", appXaml);
     Assert.Contains("<Color x:Key=\"AccentTextColor\">#000000</Color>", appXaml);
-    Assert.Contains("<Setter Property=\"Foreground\" Value=\"Black\" />", appXaml);
-    Assert.Contains("<Setter Property=\"TextElement.Foreground\" Value=\"Black\" />", appXaml);
-    Assert.Contains("<Style TargetType=\"AccessText\"><Setter Property=\"Foreground\" Value=\"Black\" /></Style>", appXaml);
+    Assert.Contains("TargetName=\"NavigationBorder\" Property=\"BorderBrush\" Value=\"{DynamicResource AccentBorderBrush}\"", appXaml);
+    Assert.Contains("TargetName=\"TabBorder\" Property=\"Background\" Value=\"{DynamicResource ActionBrush}\"", appXaml);
+    Assert.Contains("TargetName=\"ToggleBorder\" Property=\"BorderBrush\" Value=\"{DynamicResource AccentBorderBrush}\"", appXaml);
     Assert.Contains("Text=\"{Binding VersionText}\" Style=\"{StaticResource MutedText}\"", mainXaml);
     Assert.Contains("HorizontalAlignment=\"Stretch\" TextAlignment=\"Center\"", mainXaml);
     Assert.Contains("Text=\"{Binding StatusMessage}\" Style=\"{StaticResource MutedText}\"", mainXaml);

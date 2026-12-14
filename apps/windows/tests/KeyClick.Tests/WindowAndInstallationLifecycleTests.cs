@@ -36,6 +36,60 @@ public sealed class WindowAndInstallationLifecycleTests
   }
 
   [Fact]
+  public async Task Update_waits_for_a_locked_launcher_then_replaces_it_once()
+  {
+    using var folder = new TempDirectory();
+    var setup = Path.Combine(folder.Path, "Setup.exe");
+    var launcher = Path.Combine(folder.Path, "KeyClick.exe");
+    File.WriteAllText(setup, "new launcher");
+    File.WriteAllText(launcher, "old launcher");
+
+    // Permit reads for comparison but deny replacement until Windows releases the handle.
+    using var handle = File.OpenRead(launcher);
+    var update = Task.Run(() => Program.InstallStableLauncher(setup, launcher));
+    try
+    {
+      Assert.True(SpinWait.SpinUntil(() => Directory.EnumerateFiles(folder.Path, "*.new").Any(), 5000));
+      await Task.Delay(100);
+      Assert.False(update.IsCompleted);
+      Assert.Equal("old launcher", File.ReadAllText(launcher));
+    }
+    finally
+    {
+      handle.Dispose();
+      await update;
+    }
+
+    Assert.True(await update);
+    Assert.Equal("new launcher", File.ReadAllText(launcher));
+    Assert.False(Program.InstallStableLauncher(setup, launcher));
+    Assert.Empty(Directory.EnumerateFiles(folder.Path, "*.new"));
+  }
+
+  [Fact]
+  public void Persistent_access_denial_preserves_the_working_launcher_and_cleans_up_staging()
+  {
+    using var folder = new TempDirectory();
+    var setup = Path.Combine(folder.Path, "Setup.exe");
+    var launcher = Path.Combine(folder.Path, "KeyClick.exe");
+    File.WriteAllText(setup, "new launcher");
+    File.WriteAllText(launcher, "old launcher");
+    File.SetAttributes(launcher, FileAttributes.ReadOnly);
+    try
+    {
+      var failure = Assert.Throws<IOException>(() => Program.InstallStableLauncher(setup, launcher));
+      Assert.Contains("KeyClick.exe", failure.Message);
+      Assert.NotNull(failure.InnerException);
+      Assert.Equal("old launcher", File.ReadAllText(launcher));
+      Assert.Empty(Directory.EnumerateFiles(folder.Path, "*.new"));
+    }
+    finally
+    {
+      File.SetAttributes(launcher, FileAttributes.Normal);
+    }
+  }
+
+  [Fact]
   public void Program_files_migration_removes_only_legacy_code_from_the_data_root()
   {
     using var folder = new TempDirectory();

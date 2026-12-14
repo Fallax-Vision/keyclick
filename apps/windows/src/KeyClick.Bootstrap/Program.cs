@@ -62,7 +62,7 @@ internal static class Program
 
       if (!portable)
       {
-        var shellIconsChanged = InstallStableLauncher(launcher);
+        var shellIconsChanged = InstallStableLauncher(Environment.ProcessPath!, launcher);
         shellIconsChanged |= CreateShortcuts(
           launcher,
           shortcutSelection?.Desktop ?? File.Exists(DesktopShortcutPath()),
@@ -96,12 +96,17 @@ internal static class Program
       var appArguments = forwarded.Concat(["--data-root", dataRoot, "--launcher", launcher]).ToList();
       if (portable) appArguments.Add("--distribution-portable");
       if (elevatedInstallation)
+      {
         LaunchInstalledLauncher(launcher);
+        // Only Setup can prune Program Files. Keep rollback files until the new app is ready.
+        if (WaitForInstalledApp(application, TimeSpan.FromSeconds(30)))
+          PruneApplicationPayloads(root, versionDirectory);
+      }
       else
       {
         _ = Process.Start(new ProcessStartInfo(application) { UseShellExecute = true, Arguments = JoinArguments(appArguments), WorkingDirectory = versionDirectory })
           ?? throw new InvalidOperationException("Windows could not start KeyClick.");
-        PruneApplicationPayloads(root, versionDirectory);
+        if (portable) PruneApplicationPayloads(root, versionDirectory);
       }
       return 0;
     }
@@ -165,16 +170,18 @@ internal static class Program
   {
     try
     {
-      Process.Start(new ProcessStartInfo(Environment.ProcessPath!, JoinArguments(args))
+      using var setup = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, JoinArguments(args))
       {
         UseShellExecute = true,
         Verb = "runas"
       });
-      return 0;
+      if (setup is null) return 1;
+      setup.WaitForExit();
+      return setup.ExitCode;
     }
     catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
     {
-      return 0;
+      return exception.NativeErrorCode;
     }
   }
 
@@ -185,6 +192,34 @@ internal static class Program
       UseShellExecute = true,
       WorkingDirectory = Path.GetDirectoryName(launcher)!
     });
+  }
+
+  internal static bool WaitForInstalledApp(string application, TimeSpan timeout)
+  {
+    using var setup = Process.GetCurrentProcess();
+    var timer = Stopwatch.StartNew();
+    do
+    {
+      foreach (var process in Process.GetProcessesByName("KeyClick.App"))
+      {
+        using (process)
+        {
+          try
+          {
+            if (process.SessionId != setup.SessionId || process.MainModule?.FileName is not string path ||
+                !PathsEqual(path, application)) continue;
+            if (EventWaitHandle.TryOpenExisting($@"Local\KeyClick.Ready.{process.Id}", out var ready))
+            {
+              using (ready) return ready.WaitOne(0) && !process.HasExited;
+            }
+          }
+          catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or UnauthorizedAccessException) { }
+        }
+      }
+      if (timer.Elapsed >= timeout) break;
+      Thread.Sleep(250);
+    } while (timer.Elapsed < timeout);
+    return false;
   }
 
   private static bool PayloadNeedsInstallation(string destination, string payloadHash)
@@ -226,15 +261,46 @@ internal static class Program
     }
   }
 
-  private static bool InstallStableLauncher(string launcher)
+  internal static bool InstallStableLauncher(string current, string launcher)
   {
-    var current = Environment.ProcessPath ?? throw new InvalidOperationException("The launcher path is unavailable.");
-    if (Path.GetFullPath(current).Equals(Path.GetFullPath(launcher), StringComparison.OrdinalIgnoreCase)) return false;
-    if (File.Exists(launcher) && FilesEqual(current, launcher)) return false;
-    var pending = launcher + ".new";
-    File.Copy(current, pending, true);
-    File.Move(pending, launcher, true);
-    return true;
+    if (PathsEqual(current, launcher)) return false;
+    var pending = $"{launcher}.{Guid.NewGuid():N}.new";
+    var staged = false;
+    try
+    {
+      for (var attempt = 0; ; attempt++)
+      {
+        try
+        {
+          if (!staged)
+          {
+            if (File.Exists(launcher) && FilesEqual(current, launcher)) return false;
+            File.Copy(current, pending, true);
+            staged = true;
+          }
+
+          // Windows can keep the old executable mapped briefly after shutdown.
+          // Retry the rename without recopying the payload or deleting the working launcher.
+          File.Move(pending, launcher, true);
+          return true;
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException ||
+          exception is IOException && (exception.HResult & 0xffff) is 32 or 33 or 1224)
+        {
+          if (attempt >= 20)
+            throw new IOException(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr"
+              ? "Windows a bloqué le remplacement de KeyClick.exe. Fermez KeyClick et les autres programmes d’installation, puis relancez l’installation."
+              : "Windows blocked the replacement of KeyClick.exe. Close KeyClick and any other installers, then run Setup again.", exception);
+          Thread.Sleep(500);
+        }
+      }
+    }
+    catch
+    {
+      try { DeleteFile(pending); }
+      catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+      throw;
+    }
   }
 
   private static bool FilesEqual(string left, string right)

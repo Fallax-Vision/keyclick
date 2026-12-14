@@ -33,8 +33,11 @@ public sealed class ThemeService : IDisposable
     SetBrush("BorderBrush", dark ? "#2D2D2D" : "#D9DED9");
     SetBrush("AccentBrush", dark ? "#2ABF3F" : "#35E04B");
     SetBrush("AccentTextBrush", "#000000");
+    SetBrush("ActionBrush", dark ? "#266D49" : "#80D697");
+    SetBrush("AccentBorderBrush", dark ? "#488960" : "#32784A");
+    SetBrush("ControlFocusBrush", dark ? "#92CAA8" : "#11442C");
     SetBrush("DangerBrush", dark ? "#D95B5B" : "#B52727");
-    SetBrush("SelectionBrush", dark ? "#173A1C" : "#D9F6DD");
+    SetBrush("SelectionBrush", dark ? "#183325" : "#D9F6DD");
 
     if (window is not null)
     {

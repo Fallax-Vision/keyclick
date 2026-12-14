@@ -14,8 +14,11 @@
     <Color x:Key="BorderColor">#2D2D2D</Color>
     <Color x:Key="AccentColor">#35E04B</Color>
     <Color x:Key="AccentTextColor">#000000</Color>
+    <Color x:Key="ActionColor">#266D49</Color>
+    <Color x:Key="AccentBorderColor">#488960</Color>
+    <Color x:Key="ControlFocusColor">#92CAA8</Color>
     <Color x:Key="DangerColor">#D64545</Color>
-    <Color x:Key="SelectionColor">#173A1C</Color>
+    <Color x:Key="SelectionColor">#183325</Color>
     <SolidColorBrush x:Key="WindowBackgroundBrush" po:Freeze="False" Color="{DynamicResource WindowBackgroundColor}" />
     <SolidColorBrush x:Key="CardBackgroundBrush" po:Freeze="False" Color="{DynamicResource CardBackgroundColor}" />
     <SolidColorBrush x:Key="SurfaceBrush" po:Freeze="False" Color="{DynamicResource SurfaceColor}" />
@@ -25,6 +28,9 @@
     <SolidColorBrush x:Key="BorderBrush" po:Freeze="False" Color="{DynamicResource BorderColor}" />
     <SolidColorBrush x:Key="AccentBrush" po:Freeze="False" Color="{DynamicResource AccentColor}" />
     <SolidColorBrush x:Key="AccentTextBrush" po:Freeze="False" Color="{DynamicResource AccentTextColor}" />
+    <SolidColorBrush x:Key="ActionBrush" po:Freeze="False" Color="{DynamicResource ActionColor}" />
+    <SolidColorBrush x:Key="AccentBorderBrush" po:Freeze="False" Color="{DynamicResource AccentBorderColor}" />
+    <SolidColorBrush x:Key="ControlFocusBrush" po:Freeze="False" Color="{DynamicResource ControlFocusColor}" />
     <SolidColorBrush x:Key="DangerBrush" po:Freeze="False" Color="{DynamicResource DangerColor}" />
     <SolidColorBrush x:Key="SelectionBrush" po:Freeze="False" Color="{DynamicResource SelectionColor}" />
     <CornerRadius x:Key="ControlCornerRadius">9</CornerRadius>
@@ -87,8 +93,8 @@
                                 TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /></Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="Border" Property="Opacity" Value="0.78" /></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Border" Property="Opacity" Value="0.45" /></Trigger>
             </ControlTemplate.Triggers>
@@ -98,28 +104,21 @@
     </Style>
 
     <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-      <Setter Property="Foreground" Value="Black" />
-      <Setter Property="TextElement.Foreground" Value="Black" />
-      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Background" Value="{DynamicResource ActionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="AccentBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource ControlCornerRadius}" Padding="{TemplateBinding Padding}"
-                    TextElement.Foreground="Black">
-              <Border.Resources>
-                <Style TargetType="TextBlock"><Setter Property="Foreground" Value="Black" /></Style>
-                <Style TargetType="AccessText"><Setter Property="Foreground" Value="Black" /></Style>
-              </Border.Resources>
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource ControlCornerRadius}" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                RecognizesAccessKey="True" TextElement.Foreground="Black" />
+                                RecognizesAccessKey="True" TextElement.Foreground="{TemplateBinding Foreground}" />
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="AccentBorder" Property="BorderBrush" Value="Black" /></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="AccentBorder" Property="BorderBrush" Value="Black" /></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="AccentBorder" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="AccentBorder" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /></Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="AccentBorder" Property="Opacity" Value="0.78" /></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="AccentBorder" Property="Opacity" Value="0.45" /></Trigger>
             </ControlTemplate.Triggers>
@@ -186,10 +185,10 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NavigationBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" /></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="NavigationBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="NavigationBorder" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /></Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="NavigationBorder" Property="Background" Value="{DynamicResource SelectionBrush}" />
-                <Setter TargetName="NavigationBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                <Setter TargetName="NavigationBorder" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
               </Trigger>
@@ -651,12 +650,12 @@
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}" />
-                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ActionBrush}" />
+                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
                 <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
-                <Setter TargetName="Knob" Property="Fill" Value="Black" />
+                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource TextBrush}" />
               </Trigger>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /></Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderThickness" Value="2" /></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
             </ControlTemplate.Triggers>
@@ -696,8 +695,8 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ViewBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" /></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ViewBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="ViewBorder" Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter TargetName="ViewBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ViewBorder" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="ViewBorder" Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter TargetName="ViewBorder" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ViewBorder" Property="Opacity" Value="0.45" /></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -812,12 +811,10 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" /><Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource BorderBrush}" /></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /></Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
-                <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                <Setter TargetName="TabContent" Property="TextElement.Foreground" Value="{DynamicResource AccentTextBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource ActionBrush}" />
+                <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Panel.ZIndex" Value="1" />
               </Trigger>
@@ -887,8 +884,8 @@
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HelpBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="HelpBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HelpBorder" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="HelpBorder" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /></Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="HelpBorder" Property="Background" Value="{DynamicResource SelectionBrush}" /></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -912,15 +909,15 @@
                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="{TemplateBinding Padding}">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Width="16" Height="16" CornerRadius="8" BorderBrush="{DynamicResource MutedTextBrush}" BorderThickness="1.5" Margin="0,0,8,0">
-                  <Ellipse x:Name="ToggleDot" Width="8" Height="8" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                  <Ellipse x:Name="ToggleDot" Width="8" Height="8" Fill="{DynamicResource AccentBorderBrush}" Visibility="Collapsed" />
                 </Border>
                 <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
               </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="ToggleBorder" Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter TargetName="ToggleDot" Property="Visibility" Value="Visible" /></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="ToggleBorder" Property="Background" Value="{DynamicResource SelectionBrush}" /><Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" /><Setter TargetName="ToggleDot" Property="Visibility" Value="Visible" /></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ToggleBorder" Property="Opacity" Value="0.45" /></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -1027,7 +1024,7 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="MetricBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" /></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="MetricBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter TargetName="MetricBorder" Property="BorderThickness" Value="2" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="MetricBorder" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}" /><Setter TargetName="MetricBorder" Property="BorderThickness" Value="2" /></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55" /></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>

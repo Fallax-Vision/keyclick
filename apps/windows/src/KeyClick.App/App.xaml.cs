@@ -20,6 +20,7 @@ public partial class App : Application
   private Mutex? _mutex;
   private EventWaitHandle? _activateEvent;
   private EventWaitHandle? _shutdownEvent;
+  private EventWaitHandle? _readyEvent;
   private CancellationTokenSource? _activateStop;
   private SqliteAppStore? _store;
   private XAudio2SoundEngine? _audio;
@@ -153,6 +154,11 @@ public partial class App : Application
 
       var startupLaunch = e.Args.Contains("--startup", StringComparer.OrdinalIgnoreCase);
       if (!startupLaunch || !_viewModel.StartMinimized) ShowWindow();
+      if (Paths.Mode == DistributionMode.Installed)
+      {
+        try { _readyEvent = new EventWaitHandle(true, EventResetMode.ManualReset, $@"Local\KeyClick.Ready.{Environment.ProcessId}"); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException) { }
+      }
       _ = Dispatcher.BeginInvoke(async () => await RefreshPointerDevicesAsync(), System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
     catch (Exception exception)
@@ -249,6 +255,7 @@ public partial class App : Application
     _themes?.Dispose();
     _activateEvent?.Dispose();
     _shutdownEvent?.Dispose();
+    _readyEvent?.Dispose();
     _activateStop?.Dispose();
     if (_mutex is not null)
     {

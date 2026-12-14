@@ -8,7 +8,7 @@ KeyClick is a native Windows 11 sound studio and private activity dashboard. Key
 
 Windows v1 is implemented in C#, WPF, .NET 10 LTS, SQLite, Win32 Raw Input, and XAudio2. The repository reserves native application roots for future Linux and macOS versions while sharing input IDs, sound-pack manifests, integration schemas, and fixtures.
 
-The current release is **1.7.1**, available as Setup and fully portable executables for Windows x64 and ARM64. Both editions are offline-first, preserve user data during verified updates, and contain the same sound packs, Pointer Studio, statistics, Fun Stats, typing challenges, themes, and privacy protections.
+The current release is **1.7.2**, available as Setup and fully portable executables for Windows x64 and ARM64. Both editions are offline-first, preserve user data during verified updates, and contain the same sound packs, Pointer Studio, statistics, Fun Stats, typing challenges, themes, and privacy protections.
 
 ## Highlights
 
@@ -23,7 +23,7 @@ The current release is **1.7.1**, available as Setup and fully portable executab
 - Separate trackpad/external-mouse identities when Windows drivers expose them reliably.
 - App-level/global chords and two-step sequences that never suppress foreground input, presented as readable **shortcut → action** rows with scope and type details.
 - Opt-in, allow-listed, current-user named-pipe API for semantic outcome cues.
-- Button-based Light, Dark, and live System themes; theme-aware dialogs and inputs; accessible black text on primary buttons; a lower-brightness Dark-mode accent; tray lifecycle; startup support; app exclusions; backup; and manual-only updates.
+- Light, Dark, and live System themes adapt button fills, labels, and selection outlines. Dark mode uses muted green controls with light text. KeyClick also supports the system tray, startup, app exclusions, backups, and manual updates.
 - When **Minimize to system tray** is enabled, both Minimize and Close hide the window while KeyClick keeps running; only **Exit** from the tray stops it. With the setting disabled, Close exits normally.
 - English and French UI with Windows display-language detection plus a persistent manual app-language override.
 - Independent, default-on keyboard and pointer aggregate statistics with once-per-second live visible updates, recent-duration filters, speed metrics, comparisons, local CSV export, and category/range deletion. The full-width Statistics workspace is organized into compact Overview, Pointer, Keyboard, Applications, and Wellness views.
@@ -127,18 +127,18 @@ dotnet test KeyClick.sln -c Release
 Create setup and portable executables for both architectures:
 
 ```powershell
-./scripts/Build-Portable.ps1 -Version 1.7.1
+./scripts/Build-Portable.ps1 -Version 1.7.2
 ```
 
 The script writes these canonical, versioned artifacts plus SHA-256 checksums directly under `artifacts/`:
 
-- `KeyClick-Portable-Windows-x64-1.7.1.exe`
-- `KeyClick-Portable-Windows-arm64-1.7.1.exe`
-- `KeyClick-Setup-Windows-x64-1.7.1.exe`
-- `KeyClick-Setup-Windows-arm64-1.7.1.exe`
-- `checksums-1.7.1.txt`
+- `KeyClick-Portable-Windows-x64-1.7.2.exe`
+- `KeyClick-Portable-Windows-arm64-1.7.2.exe`
+- `KeyClick-Setup-Windows-x64-1.7.2.exe`
+- `KeyClick-Setup-Windows-arm64-1.7.2.exe`
+- `checksums-1.7.2.txt`
 
-`KeyClick-Setup-Windows-<architecture>-<version>.exe` is the installable edition. Setup requests UAC only for installation, places the stable `KeyClick.exe` launcher and versioned application files under `%ProgramFiles%\KeyClick`, creates shortcuts, and registers HKCU uninstall metadata. The app itself stays unelevated and keeps SQLite data/statistics, media, settings, logs, updates, and backups under `%LOCALAPPDATA%\KeyClick`, preserving them during upgrades. Backup restoration and optional uninstall cleanup of that user-writable data also run unelevated. Database schema migrations are transactional, local, and automatic at first launch; 1.6.2 added migration 6, which clears obsolete identifiers derived from unsaved custom prompt content while retaining IDs for explicitly saved prompts. Version 1.7.1 requires no database migration. There is no server or separate production database to migrate. `KeyClick-Portable-Windows-<architecture>-<version>.exe` is the portable edition. Only the installed edition offers launch at sign-in. The portable edition creates no shortcuts or registry entries and keeps code, SQLite data/statistics, media, logs, and backups under `KeyClickData` beside the launcher. If that directory is not writable, the user can explicitly use the installed AppData store or exit. No legacy duplicate executables are produced. Packaging follows SemVer and retains only the current and immediately preceding artifact versions.
+`KeyClick-Setup-Windows-<architecture>-<version>.exe` is the installable edition. Setup requests UAC only for installation, places the stable `KeyClick.exe` launcher and versioned application files under `%ProgramFiles%\KeyClick`, creates shortcuts, and registers HKCU uninstall metadata. The app itself stays unelevated and keeps SQLite data/statistics, media, settings, logs, updates, and backups under `%LOCALAPPDATA%\KeyClick`, preserving them during upgrades. Backup restoration and optional uninstall cleanup of that user-writable data also run unelevated. Database schema migrations are transactional, local, and automatic at first launch; 1.6.2 added migration 6, which clears obsolete identifiers derived from unsaved custom prompt content while retaining IDs for explicitly saved prompts. Version 1.7.2 requires no database migration. There is no server or separate production database to migrate. `KeyClick-Portable-Windows-<architecture>-<version>.exe` is the portable edition. Only the installed edition offers launch at sign-in. The portable edition creates no shortcuts or registry entries and keeps code, SQLite data/statistics, media, logs, and backups under `KeyClickData` beside the launcher. If that directory is not writable, the user can explicitly use the installed AppData store or exit. No legacy duplicate executables are produced. Packaging follows SemVer and retains only the current and immediately preceding artifact versions.
 
 Before a restore, KeyClick shows the archive name, modification date, data and media file counts, and compressed and expanded sizes. The preview checks the archive structure and SQLite signature without extracting the database. Confirming creates a safety backup and restarts KeyClick. The launcher checks that the file still matches the preview before replacing the data and media folders. An archive with no media clears the current imported media.
 
@@ -180,7 +180,7 @@ Versioned `.keyclickprofile` files can preview and merge selected transferable s
 
 ## Platform status
 
-- Windows 11 x64/ARM64: current release 1.7.1.
+- Windows 11 x64/ARM64: current release 1.7.2.
 - Linux: contracts reserved; native application deferred.
 - macOS: contracts reserved; native application deferred.
 
